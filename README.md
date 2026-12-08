@@ -1,78 +1,58 @@
-# NYC Yellow Taxi Study — Programming for Data Science (ESILV)
+# NYC Taxi Demand
 
-Final project of the *Programming for Data Science* course (H. Alatrista-Salas).
-We apply the **KDD process** to the NYC TLC Yellow Taxi trip records (May – July 2026, ~10 M trips)
-and present the results in a **Dash dashboard**.
+What drives demand for New York's yellow taxis, and can it be forecast a month ahead? This study covers 11.5 million trips from May to July 2026, from raw records to a Dash dashboard.
 
-**Team:** Thierno DIALLO (team head), Joe VASEEKARAN, Lisandru ZUCCARELLI, Noé PAYAN
+![Hourly trips in July 2026, forecast against actual](docs/forecast.png)
 
-## Contents
+## Main findings
 
-| File | Description |
+- **Airports are a separate market.** JFK alone brings in 9.7% of revenue with under 4% of the trips. One airport trip is worth about three Manhattan trips.
+- **Holidays matter, daily rain does not.** Public holidays cut trips by 28% (95% CI: 21% to 34%). At a daily scale, rain has no significant effect.
+- **Demand can be forecast one month ahead** with a 13.3% average error (MAPE), against 15.1% when repeating the last known week. The gain comes almost entirely from the 4 July week; on ordinary weeks, both methods perform the same.
+- **Zones fall into four types:** Manhattan core, nightlife, airports, and outer residential areas.
+
+![Top 10 pick-up zones by revenue](docs/revenue.png)
+
+## Approach
+
+1. **Cleaning.** Impossible dates, distances, durations, fares and speeds are removed, each with a documented reason. 94.2% of the trips are kept.
+2. **Grouping.** Revenue, demand and tips by pick-up zone.
+3. **Pattern mining.** Apriori association rules on trip characteristics.
+4. **Forecasting.** Holt-Winters with weekly seasonality, trained on May and June, tested on July.
+5. **Clustering.** K-Means on zone behaviour, with the number of groups chosen by silhouette score.
+6. **Weather.** Regression of daily demand on NOAA weather data, holidays and trend.
+
+Tools: Python, pandas, statsmodels, scikit-learn, mlxtend, GeoPandas, Plotly, Dash.
+
+## Explore
+
+| File | Content |
 |---|---|
-| `DIALLO_notebook.ipynb` | Main notebook: exploration, cleaning, 4 queries, dashboard, `__main__` block |
-| `DIALLO_slides.pdf` / `.pptx` | Presentation slides (5-minute talk, speaker notes in the .pptx) |
-| `outputs/DIALLO_dashboard.html` | Static export of the dashboard (evidence that it works) |
-| `data/` | Raw data |
-| `pyproject.toml`, `uv.lock` | Dependencies |
+| [`DIALLO_notebook.ipynb`](DIALLO_notebook.ipynb) | Full analysis, with every indicator explained |
+| [`DIALLO_slides.pdf`](DIALLO_slides.pdf) | Five-minute presentation |
+| [`outputs/DIALLO_dashboard.html`](outputs/DIALLO_dashboard.html) | Static export of the dashboard (download it, then open it in a browser) |
 
-## The four queries
+## Run it
 
-1. **Grouping** — revenue, demand and average card tip per pick-up zone / borough (top 10 zones).
-2. **Frequent pattern mining** — Apriori + association rules on discretised trip attributes
-   (boroughs, time slot, weekday/weekend, payment type, distance, tip level, passengers).
-3. **Temporal forecasting** — hourly demand, Holt-Winters (weekly seasonality) trained on May–June,
-   evaluated on July vs a seasonal-naive baseline (MAE, RMSE, MAPE).
-4. **Spatial clustering** — K-Means on per-zone profiles (demand, distance, fare, night/weekend share,
-   tip; no coordinates), k chosen with the silhouette score, shown on a choropleth map.
-
-5. **Bonus — external dataset (NOAA weather)** — daily Central Park weather joined on the date; log-linear
-   regression of daily trips on rain, temperature, holidays and trend; used to explain the forecast errors.
-
-Every indicator is explained in a markdown cell of the notebook.
-
-## Data
-
-All the data used by the notebook is versioned in `data/`, so the notebook runs right after cloning. Sources:
-
-- `yellow_tripdata_2026-05.parquet`, `yellow_tripdata_2026-06.parquet`, `yellow_tripdata_2026-07.parquet`
-  from https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page
-- `taxi_zone_lookup.csv` and the `taxi_zones/` shapefile (same page, "Taxi Zone Lookup Table" / "Taxi Zone Shapefile")
-- `noaa_central_park_daily_2026.csv` (NOAA GHCN-Daily, station USW00094728)
-
-```text
-data/
-├── yellow_tripdata_2026-05.parquet
-├── yellow_tripdata_2026-06.parquet
-├── yellow_tripdata_2026-07.parquet
-├── taxi_zone_lookup.csv
-├── noaa_central_park_daily_2026.csv
-└── taxi_zones/taxi_zones.shp (+ .dbf, .shx, .prj, .cpg)
-```
-
-## Setup
-
-With [uv](https://docs.astral.sh/uv/) (recommended):
+Requires [uv](https://docs.astral.sh/uv/) and about 6 GB of RAM. The data is included, so the clone is close to 200 MB.
 
 ```bash
 uv sync
-uv run --with jupyterlab jupyter lab   # or open the notebook in VS Code with the .venv kernel
+uv run --with jupyterlab jupyter lab
 ```
 
-With pip:
+Run every cell; the last one starts the dashboard at http://127.0.0.1:8050.
 
-```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install dash geopandas ipykernel mlxtend nbconvert nbformat numpy pandas plotly pyarrow scikit-learn shapely statsmodels jupyter
-```
+## Limits
 
-## Running
+- Three months of data cannot show yearly seasonality.
+- The model does not know about holidays, which explains its largest errors. Adding a holiday calendar is the obvious next step.
+- Daily weather is too coarse to measure the effect of a short storm.
 
-- **Interactively:** run all cells. The last cell starts the dashboard at http://127.0.0.1:8050.
-- **Headless** (no dashboard server, only the HTML export):
+## Team
 
-```bash
-RUN_DASHBOARD=0 uv run jupyter nbconvert --to notebook --execute --inplace DIALLO_notebook.ipynb
-```
+Thierno Diallo (team lead), Joe Vaseekaran, Lisandru Zuccarelli and Noé Payan, for the Programming for Data Science course at ESILV. Lisandru worked on data cleaning and forecasting.
 
-The notebook needs ~6 GB of RAM (three months of trips are loaded at once).
+This is a fork of the [team repository](https://github.com/diallothierno0223/programming_in_ds_taxi_study), with a rewritten README.
+
+Data: [NYC Taxi and Limousine Commission](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) and NOAA GHCN-Daily.
